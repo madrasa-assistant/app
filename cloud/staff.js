@@ -26,7 +26,7 @@ async function schema(db) {
   ]);
   // ترقية قاعدة أُنشئت بإصدار أقدم (يُتجاهل الخطأ إن كان العمود موجوداً)
   for (const sql of ['ALTER TABLE users ADD COLUMN cls TEXT', 'ALTER TABLE messages ADD COLUMN grp TEXT', 'ALTER TABLE messages ADD COLUMN thread TEXT', 'ALTER TABLE messages ADD COLUMN due TEXT', 'ALTER TABLE messages ADD COLUMN remind_at INTEGER',
-    'ALTER TABLE recipients ADD COLUMN done_at INTEGER', 'ALTER TABLE recipients ADD COLUMN ok_at INTEGER', 'ALTER TABLE pushq ADD COLUMN at INTEGER NOT NULL DEFAULT 0']) { try { await db.prepare(sql).run(); } catch { } }
+    'ALTER TABLE recipients ADD COLUMN done_at INTEGER', 'ALTER TABLE recipients ADD COLUMN ok_at INTEGER', 'ALTER TABLE pushq ADD COLUMN at INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE surveys ADD COLUMN sname TEXT']) { try { await db.prepare(sql).run(); } catch { } }
   schemaReady = true;
 }
 const te = new TextEncoder();
@@ -306,7 +306,7 @@ export async function staffAdmin(req, env, ctx, school, rest, json, send) {
     const fields = svFields(body.fields); if (!fields.length) return json({ error: 'no_fields' }, 400);
     const title = clip(body.title, MAX_TITLE); if (!title) return json({ error: 'empty' }, 400);
     const id = rnd(8), pkey = rnd(8), target = ['teacher', 'student'].includes(body.target) ? body.target : '';
-    await env.DB.prepare('INSERT INTO surveys (id, school, title, intro, fields, target, pkey, public, open, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)').bind(id, school, title, clip(body.intro, 2000), JSON.stringify(fields), target, pkey, body.public ? 1 : 0, now).run();
+    await env.DB.prepare('INSERT INTO surveys (id, school, title, intro, fields, target, pkey, public, open, created, sname) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)').bind(id, school, title, clip(body.intro, 2000), JSON.stringify(fields), target, pkey, body.public ? 1 : 0, now, clip(body.school, 80)).run();
     let n = 0;
     if (body.to) { // إرساله إلى مستخدمات تطبيق التواصل
       const ids = await audienceIds(env, school, body.to);
@@ -364,7 +364,7 @@ function svFields(f) {
     required: !!x?.required, options: x?.type === 'select' ? (Array.isArray(x.options) ? x.options : []).map((o) => clip(o, 80)).filter(Boolean).slice(0, 30) : undefined, map: clip(x?.map, 30),
   })).filter((x) => x.label);
 }
-const svPub = (S) => ({ id: S.id, title: S.title, intro: S.intro || '', fields: JSON.parse(S.fields || '[]'), target: S.target || '', public: !!S.public, open: !!S.open });
+const svPub = (S) => ({ id: S.id, title: S.title, sname: S.sname || '', intro: S.intro || '', fields: JSON.parse(S.fields || '[]'), target: S.target || '', public: !!S.public, open: !!S.open });
 function svClean(S, data) {
   const out = {}, F = JSON.parse(S.fields || '[]');
   if (!data || typeof data !== 'object') return { error: 'bad_input' };
@@ -378,12 +378,12 @@ function svClean(S, data) {
   if (!Object.keys(out).length) return { error: 'empty' };
   return out;
 }
-// الرابط العام: /sv/<school>/<survey>?k=<مفتاح الرابط>
+// الرابط العام: /sv/<school>/<survey>?k=<مفتاح الرابط>، أو المختصر (1.13.0): /sv/<survey>?k=<مفتاح الرابط>
 export async function surveyPublic(req, env, ctx, url, json) {
   if (!env.DB) return json({ error: 'no_db' }, 503);
   await schema(env.DB);
-  const m = url.pathname.match(/^\/sv\/([0-9a-f]{32})\/([0-9a-f]{16})$/); if (!m) return json({ error: 'not_found' }, 404);
-  const S = await env.DB.prepare('SELECT * FROM surveys WHERE id = ? AND school = ?').bind(m[2], m[1]).first();
+  const m = url.pathname.match(/^\/sv\/(?:([0-9a-f]{32})\/)?([0-9a-f]{16})$/); if (!m) return json({ error: 'not_found' }, 404);
+  const S = m[1] ? await env.DB.prepare('SELECT * FROM surveys WHERE id = ? AND school = ?').bind(m[2], m[1]).first() : await env.DB.prepare('SELECT * FROM surveys WHERE id = ?').bind(m[2]).first();
   if (!S || !S.public) return json({ error: 'not_found' }, 404);
   if (req.method === 'GET') { if (url.searchParams.get('k') !== S.pkey) return json({ error: 'not_found' }, 404); return json({ survey: svPub(S) }); }
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
