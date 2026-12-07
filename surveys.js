@@ -21,7 +21,8 @@ const SV_TPL = {
 };
 const svLink = (s) => {
   const base = brandLink('survey');
-  return `${base}#s=${RELAY.id}&q=${s.id}&k=${s.pkey}&r=${encodeURIComponent(RELAY.cfg.url)}&n=${encodeURIComponent(db.settings.schoolName || '')}`;
+  // رابط مختصر (1.13.0): رقم الاستبيان فقط. وإن لم يُعطِ الخادم رقماً (لم يُحدَّث بعد) فالرابط الطويل الذي يعمل مع أي خادم
+  return s.num ? `${base}#${s.num}` : `${base}#s=${RELAY.id}&q=${s.id}&k=${s.pkey}&r=${encodeURIComponent(RELAY.cfg.url)}&n=${encodeURIComponent(db.settings.schoolName || '')}`;
 };
 async function svLoad(force) {
   if (!cmReady() || SV.loading || (!force && Date.now() - SV.at < 15000)) return;
@@ -121,8 +122,8 @@ Object.assign(ACTIONS, {
     if (!d.public && !d.to) return toast('اختاري طريقة التوزيع: رابط عام أو عبر تطبيق التواصل', 'err');
     el.disabled = true;
     try {
-      const r = await cmApi('surveys', { method: 'POST', body: JSON.stringify({ title: d.title.trim(), intro: d.intro.trim(), fields, target: d.target, public: d.public, to: d.to || null, from: cmFrom() }) });
-      SV.draft = null; SV.cur = { id: r.id, pkey: r.pkey, title: d.title, fields, target: d.target, public: d.public, open: true }; SV.resp = [];
+      const r = await cmApi('surveys', { method: 'POST', body: JSON.stringify({ school: db.settings.schoolName || '', title: d.title.trim(), intro: d.intro.trim(), fields, target: d.target, public: d.public, to: d.to || null, from: cmFrom() }) });
+      SV.draft = null; SV.cur = { id: r.id, num: r.num, pkey: r.pkey, title: d.title, fields, target: d.target, public: d.public, open: true }; SV.resp = [];
       toast(r.n ? `✓ أُنشئ الاستبيان وأُرسل إلى ${r.n} عبر تطبيق التواصل` : '✓ أُنشئ الاستبيان، انسخي رابطه وأرسليه', 'ok');
       await svLoad(true);
     } catch (e) { toast(e.message, 'err'); el.disabled = false; }

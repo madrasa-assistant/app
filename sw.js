@@ -1,5 +1,5 @@
-// المساعد الإداري 1.12.0
-const CACHE = 'madrasa-1.12.0-mwotlnnr';
+// المساعد الإداري 1.13.0
+const CACHE = 'madrasa-1.13.0-mxdo2jth';
 const SHELL = ["./","acad.js","acct.js","app.js","apple-touch-icon.png","assembly.js","bkmail.js","brand.js","comms.js","custom.js","extras.js","hudhud-art.js","hudhud-icon.png","hudhud.js","icon-192.png","icon-512.png","icon.png","index.html","kits-data.js","kits.js","lib/docx.js","lib/jszip.js","lib/licenses/pptxgenjs-LICENSE.txt","lib/pdf-lib.js","lib/pdf.js","lib/pdf.worker.js","lib/pptxgen.bundle.js","manifest.webmanifest","merge.js","mobile.js","notify.js","office.js","org.js","perf.js","phase2.js","present.js","push.js","quran.js","radio-data.js","relay-cfg.js","relay.js","robots.txt","search.js","sms.js","stats.js","students.js","styles.css","subs.js","surveys.js","sw-reg.js","tools.js"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== 'hud-push' && !k.startsWith('staff') && !k.startsWith('student')).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
