@@ -1,14 +1,14 @@
 // ═════════════ 📝 صفحة تعبئة استبيان برابط عام (1.9.0) ═════════════
-// الرابط المختصر (1.13.0): …/survey/#<رقم الاستبيان 16><مفتاح الرابط 16>
+// الرابط المختصر (1.13.0): …/survey/#<رقم الاستبيان>، أو #<معرّف 16><مفتاح 16>
 // والقديم ما زال يعمل: …/survey/#s=<المدرسة>&q=<الاستبيان>&k=<مفتاح الرابط>&r=<الخادم>&n=<اسم المدرسة>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const H = new URLSearchParams(location.hash.replace(/^#/, ''));
 const DEFAULT_RELAY = 'https://madrasa-sync.madrasa-assistant.workers.dev';
-const SH = location.hash.replace(/^#/, '').match(/^([0-9a-f]{16})([0-9a-f]{16})$/i);
-const C = SH ? { s: '', q: SH[1].toLowerCase(), k: SH[2].toLowerCase(), r: DEFAULT_RELAY, n: '' }
+const HS = location.hash.replace(/^#/, ''), SN = /^\d{1,6}$/.test(HS) ? HS : '', SH = HS.match(/^([0-9a-f]{16})([0-9a-f]{16})$/i);
+const C = SN ? { s: '', q: SN, k: '', r: DEFAULT_RELAY, n: '' } : SH ? { s: '', q: SH[1].toLowerCase(), k: SH[2].toLowerCase(), r: DEFAULT_RELAY, n: '' }
   : { s: H.get('s') || '', q: H.get('q') || '', k: H.get('k') || '', r: (H.get('r') || '').replace(/\/+$/, ''), n: (H.get('n') || '').slice(0, 80) };
-const OK = (SH || /^[0-9a-f]{32}$/.test(C.s)) && /^[0-9a-f]{16}$/.test(C.q) && /^[0-9a-f]{16}$/.test(C.k) && /^(https:\/\/[a-z0-9.-]+\.workers\.dev|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)$/i.test(C.r);
+const OK = (SN || ((SH || /^[0-9a-f]{32}$/.test(C.s)) && /^[0-9a-f]{16}$/.test(C.q) && /^[0-9a-f]{16}$/.test(C.k))) && /^(https:\/\/[a-z0-9.-]+\.workers\.dev|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)$/i.test(C.r);
 const ERR = { required: 'أكملي الإجابات الإلزامية', bad_email: 'البريد الإلكتروني غير صحيح', closed: 'انتهى استقبال الإجابات لهذا الاستبيان', too_many: 'محاولات كثيرة من هذا الجهاز، حاولي لاحقاً', full: 'اكتمل عدد الإجابات', empty: 'لم تُكتب أي إجابة', not_found: 'الاستبيان غير موجود أو الرابط غير صحيح' };
 // العنوان القديم للخادم ← الجديد (يُجرَّب الجديد أولاً، والقديم ما دام الجديد لم يعمل بعد)
 async function bestRelay(u) {
@@ -51,7 +51,7 @@ document.addEventListener('submit', async (e) => {
 });
 document.addEventListener('click', (e) => { if (e.target.closest('[data-act=again]')) { state = 'form'; render(); } });
 render();
-if (OK) bestRelay(C.r).then((b) => { C.r = b; return fetch(`${C.r}/sv/${C.s ? C.s + '/' : ''}${C.q}?k=${C.k}`, { cache: 'no-store' }).then((r) => r.json().then((j) => ({ r, j }))).then(({ r, j }) => {
+if (OK) bestRelay(C.r).then((b) => { C.r = b; return fetch(`${C.r}/sv/${C.s ? C.s + '/' : ''}${C.q}${C.k ? '?k=' + C.k : ''}`, { cache: 'no-store' }).then((r) => r.json().then((j) => ({ r, j }))).then(({ r, j }) => {
   if (!r.ok) { state = 'error'; err = ERR[j.error] || 'تعذّر فتح الاستبيان'; } else { S = j.survey; if (!C.n && S.sname) C.n = S.sname; state = 'form'; }
   render();
 }); }).catch(() => { state = 'error'; err = 'تعذّر الاتصال، تأكدي من الإنترنت'; render(); });

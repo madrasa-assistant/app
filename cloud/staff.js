@@ -26,7 +26,7 @@ async function schema(db) {
   ]);
   // ترقية قاعدة أُنشئت بإصدار أقدم (يُتجاهل الخطأ إن كان العمود موجوداً)
   for (const sql of ['ALTER TABLE users ADD COLUMN cls TEXT', 'ALTER TABLE messages ADD COLUMN grp TEXT', 'ALTER TABLE messages ADD COLUMN thread TEXT', 'ALTER TABLE messages ADD COLUMN due TEXT', 'ALTER TABLE messages ADD COLUMN remind_at INTEGER',
-    'ALTER TABLE recipients ADD COLUMN done_at INTEGER', 'ALTER TABLE recipients ADD COLUMN ok_at INTEGER', 'ALTER TABLE pushq ADD COLUMN at INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE surveys ADD COLUMN sname TEXT']) { try { await db.prepare(sql).run(); } catch { } }
+    'ALTER TABLE recipients ADD COLUMN done_at INTEGER', 'ALTER TABLE recipients ADD COLUMN ok_at INTEGER', 'ALTER TABLE pushq ADD COLUMN at INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE surveys ADD COLUMN sname TEXT', 'ALTER TABLE surveys ADD COLUMN num INTEGER']) { try { await db.prepare(sql).run(); } catch { } }
   schemaReady = true;
 }
 const te = new TextEncoder();
@@ -299,6 +299,9 @@ export async function staffAdmin(req, env, ctx, school, rest, json, send) {
   if (cm && M === 'DELETE') { await env.DB.prepare("UPDATE messages SET deleted = 1 WHERE id = ? AND school = ? AND kind IN ('chat','dm')").bind(Number(cm[1]), school).run(); return json({ ok: true }); }
   // ───── الاستبيانات (1.9.0) ─────
   if (rest === 'surveys' && M === 'GET') {
+    // رقم متسلسل قصير لكل استبيان (1.13.0) يُعطى للاستبيانات الأقدم بترتيب إنشائها
+    const miss = (await env.DB.prepare('SELECT id FROM surveys WHERE num IS NULL ORDER BY created').all()).results;
+    for (const x of miss) await env.DB.prepare('UPDATE surveys SET num = (SELECT COALESCE(MAX(num), 0) + 1 FROM surveys) WHERE id = ?').bind(x.id).run();
     const { results } = await env.DB.prepare('SELECT s.*, (SELECT COUNT(*) FROM responses r WHERE r.survey_id = s.id) AS n, (SELECT COUNT(*) FROM responses r WHERE r.survey_id = s.id AND r.imported = 0) AS fresh FROM surveys s WHERE s.school = ? ORDER BY s.created DESC LIMIT 200').bind(school).all();
     return json({ items: results.map((x) => ({ ...svPub(x), pkey: x.pkey, n: x.n, fresh: x.fresh, created: x.created })) });
   }
@@ -306,7 +309,8 @@ export async function staffAdmin(req, env, ctx, school, rest, json, send) {
     const fields = svFields(body.fields); if (!fields.length) return json({ error: 'no_fields' }, 400);
     const title = clip(body.title, MAX_TITLE); if (!title) return json({ error: 'empty' }, 400);
     const id = rnd(8), pkey = rnd(8), target = ['teacher', 'student'].includes(body.target) ? body.target : '';
-    await env.DB.prepare('INSERT INTO surveys (id, school, title, intro, fields, target, pkey, public, open, created, sname) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)').bind(id, school, title, clip(body.intro, 2000), JSON.stringify(fields), target, pkey, body.public ? 1 : 0, now, clip(body.school, 80)).run();
+    await env.DB.prepare('INSERT INTO surveys (id, school, title, intro, fields, target, pkey, public, open, created, sname, num) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, (SELECT COALESCE(MAX(num), 0) + 1 FROM surveys))').bind(id, school, title, clip(body.intro, 2000), JSON.stringify(fields), target, pkey, body.public ? 1 : 0, now, clip(body.school, 80)).run();
+    const num = (await env.DB.prepare('SELECT num FROM surveys WHERE id = ?').bind(id).first())?.num || 0;
     let n = 0;
     if (body.to) { // إرساله إلى مستخدمات تطبيق التواصل
       const ids = await audienceIds(env, school, body.to);
@@ -319,7 +323,7 @@ export async function staffAdmin(req, env, ctx, school, rest, json, send) {
         n = ids.length;
       }
     }
-    return json({ ok: true, id, pkey, n });
+    return json({ ok: true, id, pkey, num, n });
   }
   const sm2 = rest.match(/^surveys\/([0-9a-f]{16})(\/imported)?$/);
   if (sm2) {
@@ -364,7 +368,7 @@ function svFields(f) {
     required: !!x?.required, options: x?.type === 'select' ? (Array.isArray(x.options) ? x.options : []).map((o) => clip(o, 80)).filter(Boolean).slice(0, 30) : undefined, map: clip(x?.map, 30),
   })).filter((x) => x.label);
 }
-const svPub = (S) => ({ id: S.id, title: S.title, sname: S.sname || '', intro: S.intro || '', fields: JSON.parse(S.fields || '[]'), target: S.target || '', public: !!S.public, open: !!S.open });
+const svPub = (S) => ({ id: S.id, num: S.num || 0, title: S.title, sname: S.sname || '', intro: S.intro || '', fields: JSON.parse(S.fields || '[]'), target: S.target || '', public: !!S.public, open: !!S.open });
 function svClean(S, data) {
   const out = {}, F = JSON.parse(S.fields || '[]');
   if (!data || typeof data !== 'object') return { error: 'bad_input' };
@@ -378,17 +382,18 @@ function svClean(S, data) {
   if (!Object.keys(out).length) return { error: 'empty' };
   return out;
 }
-// الرابط العام: /sv/<school>/<survey>?k=<مفتاح الرابط>، أو المختصر (1.13.0): /sv/<survey>?k=<مفتاح الرابط>
+// الرابط العام: /sv/<school>/<survey>?k=<مفتاح الرابط>، أو المختصر (1.13.0): /sv/<survey>?k=<مفتاح>، أو بالرقم: /sv/<رقم الاستبيان>
 export async function surveyPublic(req, env, ctx, url, json) {
   if (!env.DB) return json({ error: 'no_db' }, 503);
   await schema(env.DB);
-  const m = url.pathname.match(/^\/sv\/(?:([0-9a-f]{32})\/)?([0-9a-f]{16})$/); if (!m) return json({ error: 'not_found' }, 404);
-  const S = m[1] ? await env.DB.prepare('SELECT * FROM surveys WHERE id = ? AND school = ?').bind(m[2], m[1]).first() : await env.DB.prepare('SELECT * FROM surveys WHERE id = ?').bind(m[2]).first();
+  const m = url.pathname.match(/^\/sv\/(?:([0-9a-f]{32})\/)?([0-9a-f]{16}|\d{1,6})$/); if (!m) return json({ error: 'not_found' }, 404);
+  const byNum = /^\d+$/.test(m[2]); // بالرقم: لا يلزم مفتاح (اختيار المالك لسهولة الرابط)
+  const S = byNum ? await env.DB.prepare('SELECT * FROM surveys WHERE num = ?').bind(Number(m[2])).first() : m[1] ? await env.DB.prepare('SELECT * FROM surveys WHERE id = ? AND school = ?').bind(m[2], m[1]).first() : await env.DB.prepare('SELECT * FROM surveys WHERE id = ?').bind(m[2]).first();
   if (!S || !S.public) return json({ error: 'not_found' }, 404);
-  if (req.method === 'GET') { if (url.searchParams.get('k') !== S.pkey) return json({ error: 'not_found' }, 404); return json({ survey: svPub(S) }); }
+  if (req.method === 'GET') { if (!byNum && url.searchParams.get('k') !== S.pkey) return json({ error: 'not_found' }, 404); return json({ survey: svPub(S) }); }
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   let body = {}; try { const t = await req.text(); if (t.length > 20000) return json({ error: 'too_large' }, 413); body = JSON.parse(t); } catch { return json({ error: 'bad_json' }, 400); }
-  if (body.k !== S.pkey) return json({ error: 'not_found' }, 404);
+  if (!byNum && body.k !== S.pkey) return json({ error: 'not_found' }, 404);
   if (!S.open) return json({ error: 'closed' }, 403);
   const ip = req.headers.get('CF-Connecting-IP') || 'x', lk = `sl:${S.id}:${ip}`, n = Number((await env.DATA?.get(lk)) || 0);
   if (n >= 30) return json({ error: 'too_many' }, 429); // حد معقول لكل جهاز في الساعة
