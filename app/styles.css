@@ -707,3 +707,4 @@ label.hud-sw::after { content: '＋'; position: absolute; inset: 0; display: gri
 .sv-f { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fbfcfc; }
 .sv-n { width: 28px; height: 28px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-weight: 700; flex: none; }
 .sv-ctl { display: flex; flex-direction: column; gap: 2px; }
+.tc-h{cursor:pointer;white-space:nowrap}.tc-h:hover{color:var(--brand)}
