@@ -71,6 +71,15 @@ VIEWS.surveys = {
   },
   actions: () => (cmReady() && (SV.cur || SV.draft) ? '<button class="btn" data-act="svBack">→ الاستبيانات</button>' : ''),
 };
+function svSigCard(sig, act) {
+  const v = sig || {};
+  return `<div class="card"><h3>✍️ في آخر الاستبيان</h3><div class="muted" style="margin-bottom:8px">يظهر في أسفل صفحة الاستبيان. اتركي أي خانة فارغة لإخفائها.</div><div class="form">
+      <div class="field"><label>اسم المرسل</label><input class="input" data-change="svSig" data-id="name" value="${esc(v.name || '')}" maxlength="100"></div>
+      <div class="field"><label>المسمى الوظيفي</label><input class="input" data-change="svSig" data-id="title" value="${esc(v.title || '')}" maxlength="100" placeholder="مثال: وكيلة الشؤون التعليمية"></div>
+      <div class="field full"><label>عبارة</label><textarea class="input" rows="2" data-change="svSig" data-id="note" maxlength="400" placeholder="مثال: شاكرين تعاونكن، ودمتنّ بخير">${esc(v.note || '')}</textarea></div></div>
+    ${act ? `<button class="btn sm primary" style="margin-top:8px" data-act="${act}">💾 حفظ</button>` : ''}</div>`;
+}
+const svSigDefault = () => ({ name: '', title: '', note: '', ...(db.settings.svSig || { name: db.settings.employeeName || '' }) });
 function svBuilder() {
   const d = SV.draft, T = d.target ? SV_TARGETS[d.target] : null;
   return `<div class="card"><h3>${d.target ? T.label.split(' ')[0] : '✍️'} إنشاء استبيان</h3><div class="form">
@@ -89,6 +98,7 @@ function svBuilder() {
         <div class="sv-ctl"><button class="icon-btn" data-act="svMove" data-i="${i}" data-id="-1" title="أعلى">▲</button><button class="icon-btn" data-act="svMove" data-i="${i}" data-id="1" title="أسفل">▼</button><button class="icon-btn" data-act="svDelF" data-i="${i}" title="حذف">🗑️</button></div></div>`).join('')}</div>
       <button class="btn" data-act="svAddF">＋ سؤال</button>
       ${T && !d.fields.some((f) => f.map === 'name') ? '<div class="banner" style="margin-top:10px"><span>⚠️</span><div>لكي تُضاف الإجابات، يلزم سؤال «تُحفظ في: الاسم».</div></div>' : ''}</div>
+    ${svSigCard(d.sig)}
     <div class="card"><h3>📤 التوزيع</h3>
       <label class="hud-row"><input type="checkbox" ${d.public ? 'checked' : ''} data-change="svD" data-id="public"> 🔗 رابط عام: يعبّئه أي شخص معه الرابط (مناسب لمن لم يسجّل في تطبيق التواصل)</label>
       <div class="field" style="max-width:380px;margin-top:8px"><label>وإرساله عبر تطبيق التواصل إلى</label><select class="input" data-change="svD" data-id="to"><option value="">لا</option><option value="all" ${d.to === 'all' ? 'selected' : ''}>كل المعلمات والإداريات</option><option value="teacher" ${d.to === 'teacher' ? 'selected' : ''}>المعلمات</option><option value="admin" ${d.to === 'admin' ? 'selected' : ''}>الإداريات</option><option value="students" ${d.to === 'students' ? 'selected' : ''}>كل الطالبات</option></select></div>
@@ -102,6 +112,7 @@ function svResults() {
   return `<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="grow"><h3 style="margin:0">📝 ${esc(S.title)}</h3><div class="muted">${R.length} إجابة${T ? ` · تُضاف إلى ${T.label}` : ''}</div></div>
       ${S.open ? '<span class="chip green">مفتوح</span>' : '<span class="chip">مغلق</span>'}<button class="btn sm" data-act="svToggle">${S.open ? '⏸ إغلاق الاستقبال' : '▶ فتح الاستقبال'}</button><button class="btn sm" data-act="svXlsx">⬇ Excel</button><button class="btn sm danger" data-act="svDel">🗑️</button></div>
     ${S.public ? `<div style="margin-top:12px"><label class="muted">🔗 رابط الاستبيان</label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><input class="input" readonly dir="ltr" id="svLinkBox" value="${esc(svLink(S))}" style="flex:1;min-width:240px;font-size:12.5px"><button class="btn sm primary" data-act="svCopy">📋 نسخ</button><button class="btn sm" data-act="svWa">🟢 واتساب</button></div></div>` : `<div style="margin-top:10px"><button class="btn sm" data-act="svPublic">🔗 إنشاء رابط عام لهذا الاستبيان</button></div>`}</div>
+    <details class="adv card"><summary>✍️ اسم المرسل والمسمى الوظيفي والعبارة في آخر الاستبيان${S.sig?.name ? ` — ${esc(S.sig.name)}` : ''}</summary><div style="margin-top:10px">${svSigCard(SV.sigEdit || S.sig, 'svSigSave')}</div></details>
     <div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">📥 الإجابات</h3><span class="spacer"></span>${T && pending ? `<button class="btn primary" data-act="svImportAll">➕ إضافة وتحديث الكل في ${T.label} (${pending})</button>` : ''}<button class="btn sm" data-act="svReload">🔄 تحديث</button></div>
       ${R.length ? `<div class="table-wrap"><table><thead><tr><th>#</th>${F.map((f) => `<th>${esc(f.label)}${f.map && T ? `<div class="muted" style="font-weight:400;font-size:11px">← ${esc((T.fields.find(([k]) => k === f.map) || [])[1] || '')}</div>` : ''}</th>`).join('')}<th>المصدر</th>${T ? '<th></th>' : ''}</tr></thead><tbody>
         ${rows.map(({ r, ex }, i) => `<tr><td class="muted">${R.length - i}</td>${F.map((f) => `<td>${esc(r.data[f.id] || '')}</td>`).join('')}<td class="muted" style="font-size:12px">${r.uname ? esc(r.uname) : 'الرابط العام'}<br>${new Date(r.updated || r.created).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'short' })}</td>
@@ -109,7 +120,7 @@ function svResults() {
 }
 const svBlankF = () => ({ label: '', type: 'text', required: false, map: '' });
 Object.assign(ACTIONS, {
-  svNew: (el) => { const t = JSON.parse(JSON.stringify(SV_TPL[el.dataset.id])); SV.draft = { ...t, public: true, to: el.dataset.id === 'teacher' ? 'teacher' : '', fields: t.fields.map((f) => ({ ...svBlankF(), ...f })) }; SV.cur = null; render(); },
+  svNew: (el) => { const t = JSON.parse(JSON.stringify(SV_TPL[el.dataset.id])); SV.draft = { ...t, sig: svSigDefault(), public: true, to: el.dataset.id === 'teacher' ? 'teacher' : '', fields: t.fields.map((f) => ({ ...svBlankF(), ...f })) }; SV.cur = null; render(); },
   svBack: () => { SV.draft = null; SV.cur = null; render(); },
   svAddF: () => { SV.draft.fields.push(svBlankF()); render(); },
   svDelF: (el) => { SV.draft.fields.splice(+el.dataset.i, 1); render(); },
@@ -122,13 +133,18 @@ Object.assign(ACTIONS, {
     if (!d.public && !d.to) return toast('اختاري طريقة التوزيع: رابط عام أو عبر تطبيق التواصل', 'err');
     el.disabled = true;
     try {
-      const r = await cmApi('surveys', { method: 'POST', body: JSON.stringify({ school: db.settings.schoolName || '', title: d.title.trim(), intro: d.intro.trim(), fields, target: d.target, public: d.public, to: d.to || null, from: cmFrom() }) });
-      SV.draft = null; SV.cur = { id: r.id, num: r.num, pkey: r.pkey, title: d.title, fields, target: d.target, public: d.public, open: true }; SV.resp = [];
+      const r = await cmApi('surveys', { method: 'POST', body: JSON.stringify({ school: db.settings.schoolName || '', title: d.title.trim(), intro: d.intro.trim(), sig: d.sig, fields, target: d.target, public: d.public, to: d.to || null, from: cmFrom() }) });
+      SV.draft = null; db.settings.svSig = { ...d.sig }; commit(false); SV.cur = { id: r.id, num: r.num, pkey: r.pkey, title: d.title, sig: d.sig, fields, target: d.target, public: d.public, open: true }; SV.resp = [];
       toast(r.n ? `✓ أُنشئ الاستبيان وأُرسل إلى ${r.n} عبر تطبيق التواصل` : '✓ أُنشئ الاستبيان، انسخي رابطه وأرسليه', 'ok');
       await svLoad(true);
     } catch (e) { toast(e.message, 'err'); el.disabled = false; }
   },
-  svOpen: async (el) => { SV.cur = SV.list.find((s) => s.id === el.dataset.id); SV.resp = []; render(); await svLoad(true); },
+  svSig: (el) => { const o = SV.draft && !SV.cur ? (SV.draft.sig = SV.draft.sig || {}) : (SV.sigEdit = SV.sigEdit || { ...(SV.cur?.sig || {}) }); o[el.dataset.id] = el.value; },
+  svSigSave: async () => {
+    const sig = SV.sigEdit || SV.cur.sig || {};
+    try { await cmApi('surveys/' + SV.cur.id, { method: 'POST', body: JSON.stringify({ sig }) }); db.settings.svSig = { ...sig }; commit(false); SV.sigEdit = null; await svLoad(true); toast(SV.cur?.sig || !(sig.name || sig.title || sig.note) ? '✓ حُفظ، ويظهر في صفحة الاستبيان' : 'حُفظ هنا، لكن الخادم يحتاج تحديثاً ليظهر في الاستبيان', SV.cur?.sig || !(sig.name || sig.title || sig.note) ? 'ok' : 'err'); } catch (e) { toast(e.message, 'err'); }
+  },
+  svOpen: async (el) => { SV.sigEdit = null; SV.cur = SV.list.find((s) => s.id === el.dataset.id); SV.resp = []; render(); await svLoad(true); },
   svReload: () => svLoad(true),
   svToggle: async () => { try { await cmApi('surveys/' + SV.cur.id, { method: 'POST', body: JSON.stringify({ open: !SV.cur.open }) }); await svLoad(true); } catch (e) { toast(e.message, 'err'); } },
   svPublic: async () => { try { await cmApi('surveys/' + SV.cur.id, { method: 'POST', body: JSON.stringify({ public: true }) }); await svLoad(true); } catch (e) { toast(e.message, 'err'); } },
