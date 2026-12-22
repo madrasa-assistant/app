@@ -80,7 +80,8 @@ const stColsCount = (sheet) => Math.max(1, ...sheet.rows.map((r) => r.length));
 const stNormalize = (sheet) => { const n = stColsCount(sheet); sheet.rows.forEach((r) => { while (r.length < n) r.push(''); }); };
 
 // ───── قراءة Excel (كل الأوراق) ─────
-async function readWorkbook(file) {
+async function readWorkbook(file, opt = {}) {
+  const maxR = opt.maxRows ?? ST_MAX_ROWS + 50, maxC = opt.maxCols ?? ST_MAX_COLS;
   if (/\.csv$/i.test(file.name)) return [{ name: file.name.replace(/\.[^.]+$/, ''), rows: await readSheetRows(file) }];
   if (/\.xls$/i.test(file.name)) throw new Error('صيغة xls القديمة غير مدعومة؛ احفظي الملف من Excel بصيغة xlsx ثم أعيدي الاستيراد');
   const Z = await loadZip(); const z = await Z.loadAsync(await file.arrayBuffer());
@@ -106,10 +107,10 @@ async function readWorkbook(file) {
     const sh = P(xml);
     const rows = [];
     [...sh.getElementsByTagName('row')].forEach((row) => {
-      const ri = (+row.getAttribute('r') || rows.length + 1) - 1; if (ri >= ST_MAX_ROWS + 50) return;
+      const ri = (+row.getAttribute('r') || rows.length + 1) - 1; if (ri >= maxR) return;
       const line = [];
       [...row.getElementsByTagName('c')].forEach((c, k) => {
-        const ref = c.getAttribute('r'); const ci = ref ? colIndex(ref.replace(/\d+/g, '')) : k; if (ci >= ST_MAX_COLS) return;
+        const ref = c.getAttribute('r'); const ci = ref ? colIndex(ref.replace(/\d+/g, '')) : k; if (ci >= maxC) return;
         const ty = c.getAttribute('t'); const v = c.getElementsByTagName('v')[0]?.textContent ?? '';
         let val = ty === 's' ? shared[+v] : ty === 'inlineStr' ? [...c.getElementsByTagName('t')].map((x) => x.textContent).join('') : ty === 'b' ? (v === '1' ? 'نعم' : 'لا') : v;
         const isNum = !ty || ty === 'n', f = c.getElementsByTagName('f')[0]?.textContent;
@@ -120,7 +121,7 @@ async function readWorkbook(file) {
       });
       rows[ri] = Array.from(line, (x) => x ?? '');
     });
-    const clean = Array.from(rows, (r) => r || []).filter((r) => r.some((x) => x));
+    const clean = fixOneCol(Array.from(rows, (r) => r || []).filter((r) => r.some((x) => x)));
     if (clean.length) out.push({ name: s.getAttribute('name') || 'ورقة', rows: clean });
   }
   return out;

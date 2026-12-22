@@ -54,7 +54,7 @@ function stuFiltered() {
     .sort((a, b) => sClass(a).localeCompare(sClass(b), 'ar', { numeric: true }) || a.name.localeCompare(b.name, 'ar'));
 }
 function stuList() {
-  const list = stuFiltered(), shown = list.slice(0, 500);
+  const list = stuFiltered(), lim = ui.stuShow || 300, shown = list.slice(0, lim);
   const classes = sClasses();
   return `<div class="toolbar"><input class="input" id="stuSearch" placeholder="🔍 بحث بالاسم أو الهوية أو ولي الأمر" value="${esc(ui.stuQ || '')}" style="max-width:300px">
       <select class="input" data-change="stuClass" style="width:auto"><option value="">كل الفصول (${db.students.length})</option>${classes.map((c) => `<option ${ui.stuClass === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
@@ -64,7 +64,7 @@ function stuList() {
         <td>${c.absent ? `<span class="chip red">${c.absent}</span>` : '—'}</td><td>${c.late ? `<span class="chip amber">${c.late}</span>` : '—'}</td><td>${c.achieve ? `<span class="chip green">${c.achieve}</span>` : '—'}</td>
         <td><div>${esc(s.guardian || '')}</div>${s.guardianEmail ? `<div class="muted" dir="ltr" style="font-size:12px;text-align:right">${esc(s.guardianEmail)}</div>` : ''}</td>
         <td class="actions"><button class="icon-btn" data-act="stuEntry" data-id="${s.id}" title="إضافة ملاحظة أو إنجاز">➕</button><button class="icon-btn" data-act="stuEdit" data-id="${s.id}" title="تعديل">✏️</button></td></tr>`; }).join('')}
-    </tbody></table>${list.length > shown.length ? `<div class="muted" style="padding:10px">يُعرض أول 500؛ استخدمي البحث أو تصفية الفصل.</div>` : ''}</div>`
+    </tbody></table>${list.length > shown.length ? `<div style="padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted">يُعرض ${shown.length} من ${list.length}</span><button class="btn sm" data-act="stuMore">عرض 300 أخرى</button><button class="btn sm" data-act="stuMore" data-id="all">عرض الكل</button></div>` : ''}</div>`
     : `<div class="card">${emptyState('👧', 'أضيفي الطالبات من ملف Excel (مثل ملف نظام نور) أو بلصق الأسماء.<br>بعدها: الغياب اليومي، وملف لكل طالبة، والتميز والشهادات، وإشعار أولياء الأمور بالبريد.')}
       <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-act="stuImport">⬆ استيراد من Excel</button><button class="btn" data-act="stuTemplate">⬇ نموذج Excel فارغ</button><button class="btn" data-act="stuPaste">📋 لصق الأسماء</button></div></div>`}`;
 }
@@ -121,7 +121,7 @@ VIEWS.student = {
         ${s.hifz ? `<div class="muted">📖 المحفوظ: <b>${esc(s.hifz)}</b></div>` : ''}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">${s.guardianEmail ? `<button class="btn sm" data-act="openUrl" data-id="${esc(gmail(s.guardianEmail))}">📧 مراسلة ولي الأمر</button>` : ''}<button class="btn sm" data-act="stuEdit" data-id="${s.id}">✏️ تعديل</button><button class="btn sm danger" data-act="stuDel" data-id="${s.id}">🗑️</button></div></div>
       <div class="grid g4" style="margin:16px 0">${stat(c.absent, 'غياب', c.absent ? 'var(--red)' : '')}${stat(c.late, 'تأخر', c.late ? 'var(--amber)' : '')}${stat(c.excused, 'غياب بعذر')}${stat(c.achieve, 'تميز', c.achieve ? 'var(--green)' : '')}</div>
-      <div class="card"><h3>🗂️ السجل${log.length ? ` (${log.length})` : ''}</h3>${log.length ? `<div class="list">${log.map((e) => { const T = SL_TYPES[e.type] || SL_TYPES.note; return `<div class="li"><span>${T.ic}</span><div class="grow"><div class="t">${T.l}${e.text ? ' — ' + esc(e.text) : ''}</div><div class="s">${dayName(e.date)} ${fmtH(e.date)} (${fmtG(e.date)})${e.emailed ? ' · 📧 أُبلغ ولي الأمر' : ''}</div></div>${['absent', 'late', 'achieve'].includes(e.type) && s.guardianEmail ? `<button class="btn sm" data-act="stuMailOne" data-id="${e.id}">📧</button>` : ''}<button class="icon-btn" data-act="stuLogDel" data-id="${e.id}">🗑️</button></div>`; }).join('')}</div>` : emptyState('🌿', 'لا توجد ملاحظات أو غياب مسجّل')}</div>`;
+      <div class="card"><h3>🗂️ السجل${log.length ? ` (${log.length})` : ''}</h3>${log.length ? `<div class="list">${log.map((e) => { const T = SL_TYPES[e.type] || SL_TYPES.note; return `<div class="li"><span>${T.ic}</span><div class="grow"><div class="t">${T.l}${e.text ? ' — ' + esc(e.text) : ''}</div><div class="s">${dayName(e.date)} ${fmtH(e.date)} (${fmtG(e.date)})${e.emailed ? ' · 📧 أُبلغ ولي الأمر' : ''}</div></div>${['absent', 'late', 'achieve'].includes(e.type) && s.guardianEmail ? `<button class="btn sm" data-act="stuMailOne" data-id="${e.id}">📧</button>` : ''}<button class="icon-btn" data-act="stuLogEdit" data-id="${e.id}" title="تعديل">✏️</button><button class="icon-btn" data-act="stuLogDel" data-id="${e.id}">🗑️</button></div>`; }).join('')}</div>` : emptyState('🌿', 'لا توجد ملاحظات أو غياب مسجّل')}</div>`;
   },
   after() { const s = student(ui.studentId); if (s) $('#pageTitle').textContent = `👧 ${s.name}`; },
 };
@@ -156,26 +156,45 @@ function openEntry(sid, preset = {}) {
   } });
 }
 
-// ───── الاستيراد ─────
+// ───── الاستيراد (بلا حد لعدد الصفوف، ومن كل أوراق الملف) ─────
 const STU = { rows: null, map: null, file: '' };
+const stuHeadKey = (r) => r.map((h) => normName(h)).join('|');
 function stuDetect(rows) {
   // صف العناوين: أول صف (من أول 10) فيه عمود يشبه «الاسم»
   let hi = rows.slice(0, 10).findIndex((r) => r.some((c) => /اسم|name/i.test(String(c))));
   if (hi < 0) hi = 0;
-  const head = rows[hi].map((h) => String(h).replace(/\s+/g, ' ').trim());
+  const head = (rows[hi] || []).map((h) => String(h).replace(/\s+/g, ' ').trim());
   const map = {}; const used = new Set();
   STU_FIELDS.forEach(([k, , keys]) => { const j = head.findIndex((h, i) => !used.has(i) && keys.some((x) => h.toLowerCase().includes(x.toLowerCase()))); if (j >= 0) { map[k] = j; used.add(j); } });
   if (map.name == null) map.name = 0;
   return { hi, head, map };
 }
+// كل صفوف البيانات: الورقة الأولى، وكل ورقة أخرى بنفس العناوين، مع تخطّي صفوف العناوين المكررة داخل الملف
+function stuDataRows() {
+  const { sheets, hi, head, map } = STU, hk = stuHeadKey(head), out = [];
+  sheets.forEach((sh, si) => {
+    let start = hi + 1;
+    if (si > 0) { const d = stuDetect(sh.rows); if (stuHeadKey(d.head) !== hk) return; start = d.hi + 1; }
+    sh.rows.slice(start).forEach((r) => { const n = String(r[map.name] ?? '').trim(); if (n && stuHeadKey(r) !== hk && normName(n) !== normName(head[map.name] || '')) out.push(r); });
+  });
+  return out;
+}
+function stuSheetsUsed() { const hk = stuHeadKey(STU.head); return STU.sheets.filter((sh, i) => i === 0 || stuHeadKey(stuDetect(sh.rows).head) === hk).length; }
+// رقم الهوية يُعتمد للمطابقة فقط إن كان فريداً في الملف (عمود مثل «م» أو رقم تسلسلي يتكرر فيدمج طالبات مختلفات)
+function stuIdReliable(data) {
+  const { map } = STU; if (map.idNo == null) return false;
+  const ids = data.map((r) => String(r[map.idNo] ?? '').trim()).filter(Boolean);
+  return ids.length > 0 && new Set(ids).size === ids.length && ids.every((x) => x.replace(/\D/g, '').length >= 5);
+}
 function stuImportModal() {
-  const { rows, hi, head, map } = STU;
-  const data = rows.slice(hi + 1).filter((r) => String(r[map.name] ?? '').trim());
+  const { head, map } = STU;
+  const data = stuDataRows(), nSh = stuSheetsUsed(), idOk = stuIdReliable(data);
   $('#modalRoot').innerHTML = `<div class="modal-back" data-act="modalBack"><div class="modal wide"><div class="modal-h"><h2>⬆ استيراد الطالبات — ${esc(STU.file)}</h2><button class="icon-btn" data-act="modalClose">✕</button></div>
-    <div class="modal-b"><div class="muted" style="margin-bottom:10px">تعرّف البرنامج على الأعمدة تلقائياً؛ تأكدي منها أو غيّريها. وُجدت <b>${data.length}</b> طالبة.</div>
+    <div class="modal-b"><div class="muted" style="margin-bottom:10px">تعرّف البرنامج على الأعمدة تلقائياً؛ تأكدي منها أو غيّريها. وُجدت <b>${data.length}</b> طالبة${nSh > 1 ? ` في ${nSh} أوراق` : ''}.</div>
       <div class="form">${STU_FIELDS.map(([k, l]) => `<div class="field"><label>${l}${k === 'name' ? ' <span style="color:var(--red)">*</span>' : ''}</label><select class="input" data-change="stuMap" data-id="${k}"><option value="">— لا يوجد —</option>${head.map((h, i) => `<option value="${i}" ${map[k] === i ? 'selected' : ''}>${esc(h || 'عمود ' + (i + 1))}</option>`).join('')}</select></div>`).join('')}</div>
       <div class="section-title">معاينة</div><div style="overflow:auto"><table class="table"><thead><tr>${STU_FIELDS.filter(([k]) => map[k] != null).map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${data.slice(0, 5).map((r) => `<tr>${STU_FIELDS.filter(([k]) => map[k] != null).map(([k]) => `<td>${esc(r[map[k]] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <div class="muted" style="margin-top:8px">الطالبة الموجودة مسبقاً (بنفس رقم الهوية، أو بنفس الاسم إن لم توجد هوية) تُحدَّث بياناتها ولا تتكرر، ويبقى سجلها كما هو.</div></div>
+      ${map.idNo != null && !idOk ? `<div class="banner" style="margin-top:10px;padding:10px 14px"><span>⚠️</span><div>عمود «${esc(head[map.idNo] || 'رقم الهوية')}» فيه أرقام مكررة أو قصيرة، فلن يُعتمد للمطابقة؛ ستُطابَق الطالبة بالاسم والصف والفصل.</div></div>` : ''}
+      <div class="muted" style="margin-top:8px">الطالبة الموجودة مسبقاً (بنفس رقم الهوية، أو بنفس الاسم والصف والفصل إن لم توجد هوية) تُحدَّث بياناتها ولا تتكرر، ويبقى سجلها كما هو. لا يوجد حد لعدد الطالبات.</div></div>
     <div class="modal-f"><button class="btn primary" data-act="stuImportGo">استيراد ${data.length} طالبة</button><button class="btn" data-act="modalClose">إلغاء</button></div></div></div>`;
   modalCtx = {};
 }
@@ -233,29 +252,46 @@ function stuCertToDesigner(name, reason) {
 
 Object.assign(ACTIONS, {
   stuTab: (el) => { ui.stuTab = el.dataset.id; render(); },
+  stuMore: (el) => { ui.stuShow = el.dataset.id === 'all' ? Infinity : (ui.stuShow || 300) + 300; render(); },
   stuAdd: () => openStudent(null),
   stuEdit: (el) => openStudent(student(el.dataset.id)),
   stuOpen: (el, e) => { e?.preventDefault(); ui.studentId = el.dataset.id; go('student'); },
   stuDel: (el) => { const s = student(el.dataset.id); confirmBox(`حذف الطالبة «${s.name}» وسجلها؟`, () => { db.students = db.students.filter((x) => x !== s); db.studentLog = db.studentLog.filter((e) => e.studentId !== s.id); ui.view = 'students'; commit(); }); },
   stuEntry: (el) => openEntry(el.dataset.id),
+  stuLogEdit: (el) => {
+    const e = db.studentLog.find((x) => x.id === el.dataset.id); if (!e) return;
+    if (e.type === 'leave') return ACTIONS.leaveNew(el, null, e);
+    formModal({ title: '✏️ تعديل بند السجل', values: e, fields: [
+      { key: 'type', label: 'النوع', type: 'select', options: Object.entries(SL_TYPES).map(([k, t]) => [k, `${t.ic} ${t.l}`]) },
+      { key: 'date', label: 'التاريخ', type: 'date' },
+      { key: 'text', label: 'التفاصيل', type: 'textarea', full: true, rows: 2, voice: true },
+    ], onSave: (v) => { Object.assign(e, v); commit(); toast('حُفظ التعديل', 'ok'); } });
+  },
   stuLogDel: (el) => confirmBox('حذف هذا البند من السجل؟', () => { db.studentLog = db.studentLog.filter((e) => e.id !== el.dataset.id); commit(); }),
   stuPaste: () => formModal({ title: 'لصق أسماء الطالبات', wide: true, fields: [{ key: 'grade', label: 'الصف', type: 'text' }, { key: 'cls', label: 'الفصل', type: 'text' }, { key: 'list', label: 'الأسماء — طالبة في كل سطر', type: 'textarea', full: true, rows: 12 }],
     onSave: (v) => { const names = prLines(v.list); names.forEach((n) => { if (!db.students.some((s) => normName(s.name) === normName(n) && s.grade === v.grade && s.cls === v.cls)) db.students.push({ id: uid(), name: n, grade: v.grade, cls: v.cls, createdAt: todayISO() }); }); commit(); toast(`أُضيفت ${names.length} طالبة`, 'ok'); } }),
   stuTemplate: async () => { openBlob(await buildXlsx([STU_FIELDS.map(([, l]) => l), ['مثال: سارة محمد', 'الأول', '1', 'حلقة أبي بكر', '', 'محمد', 'parent@gmail.com', '05xxxxxxxx']], STU_FIELDS.map(() => 22), 'الطالبات'), 'نموذج-الطالبات.xlsx', true); toast('حُفظ النموذج في «التنزيلات»', 'ok'); },
   stuImport: async () => {
     const [f] = await pickFiles('.xlsx,.csv'); if (!f) return;
-    try { const wb = await readWorkbook(f); if (!wb.length) return toast('الملف فارغ', 'err'); STU.rows = wb[0].rows; STU.file = f.name; Object.assign(STU, stuDetect(STU.rows)); stuImportModal(); }
+    try { const wb = await readWorkbook(f, { maxRows: Infinity, maxCols: 300 }); if (!wb.length) return toast('الملف فارغ', 'err'); STU.sheets = wb; STU.rows = wb[0].rows; STU.file = f.name; Object.assign(STU, stuDetect(STU.rows)); stuImportModal(); }
     catch (e) { toast('تعذّرت قراءة الملف: ' + e.message, 'err'); }
   },
   stuImportGo: () => {
-    const { rows, hi, map } = STU; let add = 0, upd = 0;
-    rows.slice(hi + 1).forEach((r) => {
+    const { map } = STU, data = stuDataRows(), idOk = stuIdReliable(data); let add = 0, upd = 0;
+    const key = (o) => [normName(o.name), normName(o.grade || ''), normName(o.cls || '')].join('|');
+    const byId = new Map(), byKey = new Map(), byName = new Map();
+    db.students.forEach((s) => { if (s.idNo) byId.set(String(s.idNo).trim(), s); byKey.set(key(s), s); const n = normName(s.name); byName.set(n, byName.has(n) ? null : s); });
+    data.forEach((r) => {
       const v = {}; STU_FIELDS.forEach(([k]) => { if (map[k] != null) v[k] = String(r[map[k]] ?? '').trim(); });
       if (!v.name) return;
-      const ex = db.students.find((s) => (v.idNo && s.idNo && s.idNo === v.idNo) || (!v.idNo && normName(s.name) === normName(v.name)));
-      if (ex) { Object.entries(v).forEach(([k, x]) => { if (x) ex[k] = x; }); upd++; } else { db.students.push({ id: uid(), ...v, createdAt: todayISO() }); add++; }
+      if (!idOk) { if (v.idNo && byId.has(v.idNo) && normName(byId.get(v.idNo).name) !== normName(v.name)) delete v.idNo; }
+      let ex = (idOk && v.idNo && byId.get(v.idNo)) || byKey.get(key({ ...v, grade: v.grade ?? '', cls: v.cls ?? '' }));
+      if (!ex && map.grade == null && map.cls == null) ex = byName.get(normName(v.name)) || null; // ملف بلا صف ولا فصل: بالاسم إن لم يتكرر
+      if (ex) { Object.entries(v).forEach(([k, x]) => { if (x) ex[k] = x; }); upd++; }
+      else { ex = { id: uid(), ...v, createdAt: todayISO() }; db.students.push(ex); add++; }
+      if (ex.idNo) byId.set(String(ex.idNo), ex); byKey.set(key(ex), ex);
     });
-    closeModal(); ui.stuTab = 'list'; commit(); toast(`أُضيفت ${add} طالبة${upd ? ` وحُدّثت ${upd}` : ''}`, 'ok');
+    closeModal(); ui.stuTab = 'list'; ui.stuShow = 0; commit(); toast(`أُضيفت ${add} طالبة${upd ? ` وحُدّثت ${upd}` : ''} — المجموع ${db.students.length}`, 'ok');
   },
   stuExport: async () => {
     const rows = [[...STU_FIELDS.map(([, l]) => l), 'المحفوظ', 'غياب', 'تأخر', 'بعذر', 'تميز'], ...stuFiltered().map((s) => { const c = sCounts(s.id); return [...STU_FIELDS.map(([k]) => s[k] || ''), s.hifz || '', c.absent, c.late, c.excused, c.achieve]; })];
@@ -351,7 +387,7 @@ function stuLeaves() {
       <span class="chip blue">استئذان اليوم: ${list.length}</span><button class="btn primary" data-act="leaveNew">🚪 تسجيل استئذان</button></div>
     ${list.length ? `<div class="card" style="padding:0;overflow:auto"><table class="table"><thead><tr><th>الوقت</th><th>الطالبة</th><th>الفصل</th><th>المستلم</th><th>السبب</th><th></th></tr></thead><tbody>
       ${list.map((e) => { const s = student(e.studentId); return s ? `<tr><td dir="ltr" style="text-align:right">${esc(e.time || '')}</td><td><a href="#" class="link" data-act="stuOpen" data-id="${s.id}"><b>${esc(s.name)}</b></a></td><td>${esc(sClass(s))}</td><td>${esc(e.receiver || '')}${e.relation ? ` <span class="muted">(${esc(e.relation)})</span>` : ''}</td><td>${esc(e.text || '')}</td>
-        <td class="actions"><button class="btn sm" data-act="leaveSlip" data-id="${e.id}">🖨 قسيمة</button><button class="icon-btn" data-act="stuLogDel" data-id="${e.id}">🗑️</button></td></tr>` : ''; }).join('')}</tbody></table></div>`
+        <td class="actions"><button class="btn sm" data-act="leaveSlip" data-id="${e.id}">🖨 قسيمة</button><button class="icon-btn" data-act="stuLogEdit" data-id="${e.id}" title="تعديل">✏️</button><button class="icon-btn" data-act="stuLogDel" data-id="${e.id}">🗑️</button></td></tr>` : ''; }).join('')}</tbody></table></div>`
       : `<div class="card">${emptyState('🚪', 'لا يوجد استئذان مسجّل في هذا اليوم.<br>سجّلي خروج الطالبة مع ولي أمرها، واطبعي قسيمة الخروج بضغطة.')}</div>`}`;
 }
 function leaveSlip(e) {
@@ -366,16 +402,16 @@ function leaveSlip(e) {
 }
 const nowHM = () => new Date().toTimeString().slice(0, 5);
 Object.assign(ACTIONS, {
-  leaveNew: () => {
+  leaveNew: (el, ev, old) => {
     if (!db.students.length) return toast('أضيفي الطالبات أولاً');
-    formModal({ title: '🚪 تسجيل استئذان طالبة', wide: true, fields: [
+    formModal({ title: old ? '✏️ تعديل الاستئذان' : '🚪 تسجيل استئذان طالبة', wide: true, fields: [
       { key: 'sid', label: 'الطالبة', type: 'select', full: true, options: db.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map((s) => [s.id, `${s.name} — ${sClass(s)}`]) },
       { key: 'time', label: 'وقت الخروج', type: 'time' }, { key: 'date', label: 'التاريخ', type: 'date' },
       { key: 'receiver', label: 'اسم المستلم', type: 'text', required: true }, { key: 'relation', label: 'صلة القرابة', type: 'select', options: ['الأب', 'الأم', 'الأخ', 'الأخت', 'السائق', 'أخرى'] },
       { key: 'receiverId', label: 'رقم هوية المستلم (اختياري)', type: 'text' }, { key: 'text', label: 'سبب الاستئذان', type: 'text', full: true, list: ['موعد طبي', 'ظرف عائلي', 'مرض', 'سفر'] },
       { key: 'print', label: 'طباعة قسيمة الخروج بعد الحفظ', type: 'checkbox', full: true }],
-      values: { date: ui.leaveDate || todayISO(), time: nowHM(), relation: 'الأب', print: true },
-      onSave: (v) => { const e = { id: uid(), studentId: v.sid, date: v.date, type: 'leave', time: v.time, receiver: v.receiver, relation: v.relation, receiverId: v.receiverId, text: v.text }; db.studentLog.push(e); commit(); toast('سُجّل الاستئذان', 'ok'); if (v.print) setTimeout(() => leaveSlip(e), 80); } });
+      values: old ? { ...old, sid: old.studentId, print: false } : { date: ui.leaveDate || todayISO(), time: nowHM(), relation: 'الأب', print: true },
+      onSave: (v) => { if (old) { Object.assign(old, { studentId: v.sid, date: v.date, time: v.time, receiver: v.receiver, relation: v.relation, receiverId: v.receiverId, text: v.text }); commit(); toast('حُفظ التعديل', 'ok'); if (v.print) setTimeout(() => leaveSlip(old), 80); return; } const e = { id: uid(), studentId: v.sid, date: v.date, type: 'leave', time: v.time, receiver: v.receiver, relation: v.relation, receiverId: v.receiverId, text: v.text }; db.studentLog.push(e); commit(); toast('سُجّل الاستئذان', 'ok'); if (v.print) setTimeout(() => leaveSlip(e), 80); } });
   },
   leaveSlip: (el) => leaveSlip(db.studentLog.find((e) => e.id === el.dataset.id)),
 });
