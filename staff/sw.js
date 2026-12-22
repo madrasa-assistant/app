@@ -1,5 +1,5 @@
-// تواصل المدرسة 1.14.0-mxyrvns7
-const P = 'staff', CACHE = P + '-1.14.0-mxyrvns7';
+// تواصل المدرسة 1.14.1-mxyrw65c
+const P = 'staff', CACHE = P + '-1.14.1-mxyrw65c';
 const SHELL = ['./', 'index.html', 'mode.js', 'staff.js', 'staff.css', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(P + '-') && k !== CACHE && k !== P + '-push').map((k) => caches.delete(k)))).then(() => self.clients.claim())));
