@@ -386,6 +386,8 @@ const ABSENCE_TYPES = [
   'إجازة وضع', 'إجازة أمومة', 'إجازة عدّة', 'إجازة استثنائية', 'إجازة رعاية مولود',
   'تأخر صباحي', 'خروج أثناء الدوام', 'دورة تدريبية', 'انتداب / تكليف',
 ];
+// قائمة الفصول للاختيار السريع: من الطالبات وجدول الحصص والمتابعات السابقة
+const entryClasses = () => [...new Set([...(db.students || []).map((s) => [s.grade, s.cls].filter(Boolean).join(' / ')), ...(db.timetable || []).map((x) => x.className), ...(db.classEntries || []).map((x) => x.className)].filter(Boolean).map(String))].sort((a, b) => a.localeCompare(b, 'ar', { numeric: true }));
 const ENTRY_STATUS = {
   early: { label: 'حضرت مبكراً', cls: 'green' },
   ontime: { label: 'في الوقت', cls: 'brand' },
@@ -908,7 +910,7 @@ VIEWS.entries = {
       <div class="inline-form" id="entryForm">
         <div class="field"><label>الحصة</label><select class="input" name="period">${periods.map((p) => `<option value="${p}" ${ui.lastPeriod == p ? 'selected' : ''}>الحصة ${p}</option>`).join('')}</select></div>
         <div class="field" style="min-width:200px;flex:1"><label>المعلمة</label><select class="input" name="teacherId"><option value="">— اختاري —</option>${sortedTeachers().map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>
-        <div class="field"><label>الفصل</label><input class="input" name="className" placeholder="مثال: 2/3" style="width:100px"></div>
+        <div class="field"><label>الفصل</label><input class="input" name="className" placeholder="مثال: 2/3" style="width:120px" list="entryClassList"><datalist id="entryClassList">${entryClasses().map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>
         <div class="field"><label>الحالة</label><select class="input" name="status">${Object.entries(ENTRY_STATUS).map(([k, s]) => `<option value="${k}" ${k === 'ontime' ? 'selected' : ''}>${s.label}</option>`).join('')}</select></div>
         <div class="field"><label>وقت الدخول</label><input type="time" class="input" name="time" value="${d === todayISO() ? `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}` : ''}"></div>
         <div class="field" style="min-width:180px;flex:1"><label>ملاحظة</label><input class="input" name="notes"></div>
@@ -925,7 +927,7 @@ VIEWS.entries = {
           <td><select class="input" style="padding:3px 6px" data-change="entryStatus" data-id="${e.id}">${Object.entries(ENTRY_STATUS).map(([k, s]) => `<option value="${k}" ${e.status === k ? 'selected' : ''}>${s.label}</option>`).join('')}</select></td>
           <td>${esc(e.time)}</td><td>${esc(e.notes)}</td>
           <td>${e.status === 'early' ? (e.emailed ? `<span class="chip green" data-act="entryMail" data-id="${e.id}" style="cursor:pointer" title="إعادة الإرسال">✓ أُرسل${e.thanksVia === 'wa' ? ' 💬' : ''}</span>` : `<button class="btn sm" data-act="entryMail" data-id="${e.id}">💌 شكر</button>`) : ''}</td>
-          <td class="actions"><button class="icon-btn" data-act="entryDel" data-id="${e.id}">🗑️</button></td></tr>`; }).join('')}
+          <td class="actions"><button class="icon-btn" data-act="entryEdit" data-id="${e.id}" title="تعديل">✏️</button><button class="icon-btn" data-act="entryDel" data-id="${e.id}" title="حذف">🗑️</button></td></tr>`; }).join('')}
         </tbody></table>` : emptyState('🚪', 'لا متابعات مسجّلة في هذا اليوم')}</div>
       </div>
       <div class="card"><h3>⭐ الأكثر حضوراً مبكراً هذا الشهر</h3>${top.length ? `<div class="list">${top.map(([id, n]) => `<div class="li"><div class="grow">${esc(tName(id))}</div><span class="chip green">${n}</span></div>`).join('')}</div>` : '<div class="muted">لا يوجد بعد</div>'}</div>
@@ -1187,7 +1189,7 @@ function visitDetail(v) {
     </div>
     <div class="card"><h3>✅ قائمة التجهيز <span class="muted" style="font-weight:400">${done} من ${v.checklist.length}</span></h3>
       <div class="progress" style="margin-bottom:10px"><div style="width:${v.checklist.length ? (done / v.checklist.length) * 100 : 0}%"></div></div>
-      <div class="list">${v.checklist.map((c, i) => `<div class="li ${c.done ? 'done' : ''}"><span class="check ${c.done ? 'on' : ''}" data-act="visitCheck" data-id="${v.id}" data-i="${i}">${c.done ? '✓' : ''}</span><div class="grow"><div class="t" style="font-weight:500">${esc(c.text)}</div></div><button class="icon-btn" data-act="visitCheckDel" data-id="${v.id}" data-i="${i}">✕</button></div>`).join('')}</div>
+      <div class="list">${v.checklist.map((c, i) => `<div class="li ${c.done ? 'done' : ''}"><span class="check ${c.done ? 'on' : ''}" data-act="visitCheck" data-id="${v.id}" data-i="${i}">${c.done ? '✓' : ''}</span><div class="grow"><div class="t" style="font-weight:500">${esc(c.text)}</div></div><button class="icon-btn" data-act="visitCheckEdit" data-id="${v.id}" data-i="${i}" title="تعديل">✏️</button><button class="icon-btn" data-act="visitCheckDel" data-id="${v.id}" data-i="${i}">✕</button></div>`).join('')}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><input class="input" id="newCheck" placeholder="إضافة بند تجهيز…" style="flex:1"><button class="btn" data-act="visitCheckAdd" data-id="${v.id}">إضافة</button></div>
     </div>
   </div>`;
@@ -1553,10 +1555,10 @@ const ACTIONS = {
   absDel: (el) => confirmBox('حذف سجل الغياب؟', () => { db.absences = db.absences.filter((a) => a.id !== el.dataset.id); commit(); }),
   absFaris: (el) => { const a = db.absences.find((x) => x.id === el.dataset.id); a.faris = !a.faris; commit(); },
   absClear: () => { ui.absTeacher = ui.absType = ui.absMonth = ''; render(); },
-  absCsv: () => {
+  absCsv: async () => {
     const rows = [['اسم المعلمة', 'من تاريخ', 'من (هجري)', 'إلى تاريخ', 'عدد الأيام', 'نوع الغياب', 'المدة', 'ملاحظات', 'أُدخل في فارس']];
     filteredAbsences().forEach((a) => rows.push([tName(a.teacherId), a.date, fmtH(a.date), a.dateTo || a.date, workDays(a.date, a.dateTo), a.type, a.duration || '', a.notes || '', a.faris ? 'نعم' : 'لا']));
-    api.saveCsv(`سجل-الغياب-${todayISO()}.csv`, toCsv(rows)).then((ok) => ok && toast('تم التصدير', 'ok'));
+    openBlob(await buildXlsx(rows, [28, 12, 14, 12, 10, 16, 12, 30, 12], 'سجل الغياب'), `سجل-الغياب-${todayISO()}.xlsx`, true); toast('حُفظ ملف Excel في «التنزيلات»', 'ok');
   },
   absPrint: () => {
     const list = filteredAbsences();
@@ -1572,6 +1574,22 @@ const ACTIONS = {
     db.classEntries.push(e); ui.lastPeriod = e.period;
     commit();
     if (e.status === 'early') toast('حضرت مبكراً ✓ — يمكنكِ إرسال رسالة شكر من الجدول');
+  },
+  visitCheckEdit: (el) => {
+    const v = db.visits.find((x) => x.id === el.dataset.id), c = v?.checklist[+el.dataset.i]; if (!c) return;
+    formModal({ title: '✏️ تعديل البند', values: c, fields: [{ key: 'text', label: 'البند', type: 'text', full: true, required: true }], onSave: (x) => { c.text = x.text; commit(); } });
+  },
+  entryEdit: (el) => {
+    const e = db.classEntries.find((x) => x.id === el.dataset.id); if (!e) return;
+    formModal({ title: '✏️ تعديل متابعة الحصة', values: { ...e, period: String(e.period) }, fields: [
+      { key: 'date', label: 'التاريخ', type: 'date', required: true },
+      { key: 'period', label: 'الحصة', type: 'select', options: [...new Set([...periodsList().map(String), String(e.period)])].map((p) => [p, 'الحصة ' + p]) },
+      { key: 'teacherId', label: 'المعلمة', type: 'select', options: sortedTeachers().map((t) => [t.id, t.name]) },
+      { key: 'className', label: 'الفصل', type: 'text', list: entryClasses() },
+      { key: 'status', label: 'الحالة', type: 'select', options: Object.entries(ENTRY_STATUS).map(([k, x]) => [k, x.label]) },
+      { key: 'time', label: 'وقت الدخول', type: 'time' },
+      { key: 'notes', label: 'ملاحظة', type: 'text', full: true },
+    ], onSave: (v) => { Object.assign(e, v, { period: Number(v.period) }); commit(); toast('حُفظ التعديل', 'ok'); } });
   },
   entryDel: (el) => { db.classEntries = db.classEntries.filter((e) => e.id !== el.dataset.id); commit(); },
   entryMail: (el) => { const e = db.classEntries.find((x) => x.id === el.dataset.id); openThanks(e.date, [e.teacherId]); },
@@ -1598,11 +1616,11 @@ const ACTIONS = {
   thOpen: () => thOpenCurrent(),
   thSkip: () => { TH.qi++; renderThanks(); },
   thBack: () => { TH.queue = null; renderThanks(); },
-  entryCsv: () => {
+  entryCsv: async () => {
     const rows = [['التاريخ', 'اليوم', 'الحصة', 'المعلمة', 'الفصل', 'الحالة', 'وقت الدخول', 'ملاحظة', 'أُرسل شكر']];
     db.classEntries.filter((e) => e.date.slice(0, 7) === ui.entryDate.slice(0, 7)).sort((a, b) => a.date.localeCompare(b.date) || a.period - b.period)
       .forEach((e) => rows.push([e.date, dayName(e.date), e.period, tName(e.teacherId), e.className, ENTRY_STATUS[e.status].label, e.time, e.notes, e.emailed ? 'نعم' : '']));
-    api.saveCsv(`متابعة-دخول-الحصص-${ui.entryDate.slice(0, 7)}.csv`, toCsv(rows)).then((ok) => ok && toast('تم تصدير شهر كامل', 'ok'));
+    openBlob(await buildXlsx(rows, [12, 10, 8, 28, 12, 14, 12, 30, 10], 'متابعة الحصص'), `متابعة-دخول-الحصص-${ui.entryDate.slice(0, 7)}.xlsx`, true); toast('حُفظ ملف Excel لشهر كامل في «التنزيلات»', 'ok');
   },
   entryPrint: () => {
     const d = ui.entryDate;

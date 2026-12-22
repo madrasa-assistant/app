@@ -820,10 +820,21 @@ async function buildXlsx(rows, widths, sheetName = 'البيانات') {
   z.file('xl/worksheets/sheet1.xml', sheet);
   return z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
+// ملف حُفظت كل بياناته في عمود واحد مفصولة بفواصل (مثل CSV فُتح خطأً): نوزّعها على أعمدتها
+function splitDelim(l, d) { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"' && !cur.trim()) q = true; else if (c === d) { out.push(cur.trim()); cur = ''; } else cur += c; } out.push(cur.trim()); return out; }
+function fixOneCol(rows) {
+  const filled = rows.filter((r) => r.some((x) => String(x ?? '').trim()));
+  const one = filled.filter((r) => r.filter((x) => String(x ?? '').trim()).length === 1);
+  if (!filled.length || one.length < filled.length * 0.6) return rows;
+  const cells = one.map((r) => String(r.find((x) => String(x ?? '').trim())));
+  const d = [',', '\t', ';', '؛', '،'].map((c) => [c, cells.filter((x) => x.includes(c)).length]).sort((a, b) => b[1] - a[1])[0];
+  if (!d || d[1] < cells.length * 0.6) return rows;
+  return rows.map((r) => { const f = r.filter((x) => String(x ?? '').trim()); return f.length === 1 && String(f[0]).includes(d[0]) ? splitDelim(String(f[0]), d[0]) : r; });
+}
 async function readSheetRows(file) {
   if (/\.csv$/i.test(file.name)) {
     const txt = (await file.text()).replace(/^﻿/, '');
-    return txt.split(/\r?\n/).filter((l) => l.trim()).map((l) => { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === ',' || c === ';' || c === '\t') { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map((x) => x.trim()); });
+    return fixOneCol(txt.split(/\r?\n/).filter((l) => l.trim()).map((l) => { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === ',' || c === ';' || c === '\t') { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map((x) => x.trim()); }));
   }
   const Z = await loadZip(); const z = await Z.loadAsync(await file.arrayBuffer());
   const P = (x) => new DOMParser().parseFromString(x, 'application/xml');
@@ -837,7 +848,7 @@ async function readSheetRows(file) {
   } catch { }
   const sh = P(await z.file(sheetPath).async('string'));
   const colIdx = (ref) => { const l = ref.replace(/\d+/g, ''); let n = 0; for (const ch of l) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
-  return [...sh.getElementsByTagName('row')].map((row) => {
+  return fixOneCol([...sh.getElementsByTagName('row')].map((row) => {
     const out = [];
     [...row.getElementsByTagName('c')].forEach((c) => {
       const t = c.getAttribute('t'); const v = c.getElementsByTagName('v')[0]?.textContent ?? '';
@@ -845,7 +856,7 @@ async function readSheetRows(file) {
       out[colIdx(c.getAttribute('r') || colName(out.length) + '1')] = String(val ?? '').trim();
     });
     return Array.from(out, (x) => x ?? '');
-  }).filter((r) => r.some((x) => x));
+  }).filter((r) => r.some((x) => x)));
 }
 function parseOccRows(rows) {
   const head = rows[0].map((h) => h.replace(/\s+/g, ''));
