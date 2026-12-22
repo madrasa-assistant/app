@@ -26,6 +26,11 @@ function field(f, v = '') {
   else c = `<input name="${f.id}" type="${f.type === 'tel' ? 'tel' : f.type}" value="${esc(v)}" maxlength="300"${f.type === 'email' || f.type === 'tel' || f.type === 'number' ? ' dir="ltr"' : ''}${f.type === 'tel' ? ' inputmode="tel"' : ''}${req}>`;
   return `<label>${esc(f.label)}${star}${c}</label>`;
 }
+// اسم المرسل ومسماه الوظيفي وعبارته في آخر الاستبيان (1.14.0)
+function sigHtml() {
+  const g = S && S.sig; if (!g || !(g.name || g.title || g.note)) return '';
+  return `<div class="card" style="text-align:center;line-height:1.9">${g.note ? `<p style="margin:0 0 6px">${esc(g.note).replace(/\n/g, '<br>')}</p>` : ''}${g.name ? `<b style="display:block">${esc(g.name)}</b>` : ''}${g.title ? `<span class="muted" style="display:block">${esc(g.title)}</span>` : ''}</div>`;
+}
 function render() {
   const app = $('#app'), school = C.n ? `<div class="school">${esc(C.n)}</div>` : '';
   if (!OK) { app.innerHTML = `<div class="center"><div class="logo">📝</div><h1>استبيان</h1><p class="muted">الرابط غير مكتمل. افتحي الرابط كما وصلكِ.</p></div>`; return; }
@@ -35,7 +40,7 @@ function render() {
   document.title = S.title;
   app.innerHTML = `<header><div><b>📝 ${esc(S.title)}</b>${C.n ? `<span>${esc(C.n)}</span>` : ''}</div></header><main>
     ${S.intro ? `<div class="card">${esc(S.intro).replace(/\n/g, '<br>')}</div>` : ''}
-    ${S.open ? `<form id="svForm" class="card">${S.fields.map((f) => field(f)).join('')}<button class="btn primary" type="submit">إرسال</button>${err ? `<p class="err">${esc(err)}</p>` : ''}</form>` : '<div class="card err">انتهى استقبال الإجابات لهذا الاستبيان.</div>'}</main>`;
+    ${S.open ? `<form id="svForm" class="card">${S.fields.map((f) => field(f)).join('')}<button class="btn primary" type="submit">إرسال</button>${err ? `<p class="err">${esc(err)}</p>` : ''}</form>` : '<div class="card err">انتهى استقبال الإجابات لهذا الاستبيان.</div>'}${sigHtml()}</main>`;
 }
 document.addEventListener('submit', async (e) => {
   e.preventDefault();

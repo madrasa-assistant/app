@@ -26,7 +26,7 @@ async function schema(db) {
   ]);
   // ترقية قاعدة أُنشئت بإصدار أقدم (يُتجاهل الخطأ إن كان العمود موجوداً)
   for (const sql of ['ALTER TABLE users ADD COLUMN cls TEXT', 'ALTER TABLE messages ADD COLUMN grp TEXT', 'ALTER TABLE messages ADD COLUMN thread TEXT', 'ALTER TABLE messages ADD COLUMN due TEXT', 'ALTER TABLE messages ADD COLUMN remind_at INTEGER',
-    'ALTER TABLE recipients ADD COLUMN done_at INTEGER', 'ALTER TABLE recipients ADD COLUMN ok_at INTEGER', 'ALTER TABLE pushq ADD COLUMN at INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE surveys ADD COLUMN sname TEXT', 'ALTER TABLE surveys ADD COLUMN num INTEGER']) { try { await db.prepare(sql).run(); } catch { } }
+    'ALTER TABLE recipients ADD COLUMN done_at INTEGER', 'ALTER TABLE recipients ADD COLUMN ok_at INTEGER', 'ALTER TABLE pushq ADD COLUMN at INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE surveys ADD COLUMN sname TEXT', 'ALTER TABLE surveys ADD COLUMN num INTEGER', 'ALTER TABLE surveys ADD COLUMN sig TEXT']) { try { await db.prepare(sql).run(); } catch { } }
   schemaReady = true;
 }
 const te = new TextEncoder();
@@ -309,7 +309,7 @@ export async function staffAdmin(req, env, ctx, school, rest, json, send) {
     const fields = svFields(body.fields); if (!fields.length) return json({ error: 'no_fields' }, 400);
     const title = clip(body.title, MAX_TITLE); if (!title) return json({ error: 'empty' }, 400);
     const id = rnd(8), pkey = rnd(8), target = ['teacher', 'student'].includes(body.target) ? body.target : '';
-    await env.DB.prepare('INSERT INTO surveys (id, school, title, intro, fields, target, pkey, public, open, created, sname, num) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, (SELECT COALESCE(MAX(num), 0) + 1 FROM surveys))').bind(id, school, title, clip(body.intro, 2000), JSON.stringify(fields), target, pkey, body.public ? 1 : 0, now, clip(body.school, 80)).run();
+    await env.DB.prepare('INSERT INTO surveys (id, school, title, intro, fields, target, pkey, public, open, created, sname, num, sig) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, (SELECT COALESCE(MAX(num), 0) + 1 FROM surveys), ?)').bind(id, school, title, clip(body.intro, 2000), JSON.stringify(fields), target, pkey, body.public ? 1 : 0, now, clip(body.school, 80), svSig(body.sig)).run();
     const num = (await env.DB.prepare('SELECT num FROM surveys WHERE id = ?').bind(id).first())?.num || 0;
     let n = 0;
     if (body.to) { // إرساله إلى مستخدمات تطبيق التواصل
@@ -334,7 +334,7 @@ export async function staffAdmin(req, env, ctx, school, rest, json, send) {
       const { results } = await env.DB.prepare('SELECT r.id, r.user_id, r.data, r.created, r.updated, r.imported, u.name AS uname, u.role AS urole, u.cls AS ucls FROM responses r LEFT JOIN users u ON u.id = r.user_id WHERE r.survey_id = ? ORDER BY r.id DESC LIMIT 2000').bind(S.id).all();
       return json({ survey: { ...svPub(S), pkey: S.pkey }, items: results.map((r) => ({ ...r, data: JSON.parse(r.data) })) });
     }
-    if (M === 'POST') { const open = body.open === undefined ? S.open : body.open ? 1 : 0, pub = body.public === undefined ? S.public : body.public ? 1 : 0; await env.DB.prepare('UPDATE surveys SET open = ?, public = ? WHERE id = ?').bind(open, pub, S.id).run(); return json({ ok: true }); }
+    if (M === 'POST') { const open = body.open === undefined ? S.open : body.open ? 1 : 0, pub = body.public === undefined ? S.public : body.public ? 1 : 0; await env.DB.prepare('UPDATE surveys SET open = ?, public = ? WHERE id = ?').bind(open, pub, S.id).run(); if (body.sig !== undefined) await env.DB.prepare('UPDATE surveys SET sig = ? WHERE id = ?').bind(svSig(body.sig), S.id).run(); return json({ ok: true }); }
     if (M === 'DELETE') { await env.DB.batch([env.DB.prepare('DELETE FROM responses WHERE survey_id = ?').bind(S.id), env.DB.prepare('DELETE FROM surveys WHERE id = ?').bind(S.id), env.DB.prepare("UPDATE messages SET deleted = 1 WHERE kind = 'survey' AND thread = ?").bind(S.id)]); return json({ ok: true }); }
   }
   // المحادثات الخاصة مع الطالبات
@@ -368,7 +368,10 @@ function svFields(f) {
     required: !!x?.required, options: x?.type === 'select' ? (Array.isArray(x.options) ? x.options : []).map((o) => clip(o, 80)).filter(Boolean).slice(0, 30) : undefined, map: clip(x?.map, 30),
   })).filter((x) => x.label);
 }
-const svPub = (S) => ({ id: S.id, num: S.num || 0, title: S.title, sname: S.sname || '', intro: S.intro || '', fields: JSON.parse(S.fields || '[]'), target: S.target || '', public: !!S.public, open: !!S.open });
+// توقيع المرسل في آخر الاستبيان: الاسم والمسمى الوظيفي وعبارة (1.14.0)
+const svSig = (x) => { if (!x || typeof x !== 'object') return null; const o = { name: clip(x.name, 100), title: clip(x.title, 100), note: clip(x.note, 400) }; return o.name || o.title || o.note ? JSON.stringify(o) : null; };
+const svSigOut = (v) => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
+const svPub = (S) => ({ sig: svSigOut(S.sig), id: S.id, num: S.num || 0, title: S.title, sname: S.sname || '', intro: S.intro || '', fields: JSON.parse(S.fields || '[]'), target: S.target || '', public: !!S.public, open: !!S.open });
 function svClean(S, data) {
   const out = {}, F = JSON.parse(S.fields || '[]');
   if (!data || typeof data !== 'object') return { error: 'bad_input' };
