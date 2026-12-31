@@ -54,7 +54,7 @@ Object.assign(ACTIONS, {
   repMode: (el) => { ui.repMode = el.dataset.id; render(); },
   repWk: (el) => { ui.repWeek = addDays(ui.repWeek || weekStart(todayISO()), +el.dataset.id); render(); },
   repWord: async () => { try { const r = curReport(); openBlob(await htmlToDocx($('#repPage')), r.title + '.docx', true); toast('حُفظ ملف Word في «التنزيلات»', 'ok'); } catch (e) { toast('تعذّر التصدير: ' + e.message, 'err'); } },
-  repEdit: () => { const r = curReport(); db.documents = db.documents || []; const d = { id: uid(), title: r.title, html: r.html, updatedAt: todayISO() }; db.documents.push(d); DOCS.id = d.id; ui.tool = 'docs'; ui.view = 'tools'; commit(); toast('فُتح التقرير في محرر المستندات للتعديل', 'ok'); },
+  repEdit: () => { const r = curReport(); db.documents = db.documents || []; const d = { id: uid(), title: r.title, html: r.html, updatedAt: todayISO() }; db.documents.push(dtNewDoc(d)); DOCS.id = d.id; ui.tool = 'docs'; ui.view = 'tools'; commit(); toast('فُتح التقرير في محرر المستندات للتعديل', 'ok'); },
   repWeekly: () => { ui.repMode = 'week'; ui.repWeek = weekStart(todayISO()); go('report'); },
 });
 CHANGES.repWeek = (el) => { if (el.value) { ui.repWeek = weekStart(el.value); render(); } };

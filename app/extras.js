@@ -301,7 +301,7 @@ CHANGES.repMonth = (el) => { if (el.value) { ui.repMonth = el.value; render(); }
 Object.assign(ACTIONS, {
   repWord: async () => { try { const r = buildReport(ui.repMonth); openBlob(await htmlToDocx($('#repPage')), r.title + '.docx', true); toast('حُفظ ملف Word في «التنزيلات»', 'ok'); } catch (e) { toast('تعذّر التصدير: ' + e.message, 'err'); } },
   repPrint: () => { $('#print').innerHTML = `<div class="doc-print">${$('#repPage').innerHTML}</div>`; setTimeout(() => window.print(), 50); },
-  repEdit: () => { const r = buildReport(ui.repMonth); db.documents = db.documents || []; const d = { id: uid(), title: r.title, html: r.html, updatedAt: todayISO() }; db.documents.push(d); DOCS.id = d.id; ui.tool = 'docs'; ui.view = 'tools'; commit(); toast('فُتح التقرير في محرر المستندات للتعديل', 'ok'); },
+  repEdit: () => { const r = buildReport(ui.repMonth); db.documents = db.documents || []; const d = { id: uid(), title: r.title, html: r.html, updatedAt: todayISO() }; db.documents.push(dtNewDoc(d)); DOCS.id = d.id; ui.tool = 'docs'; ui.view = 'tools'; commit(); toast('فُتح التقرير في محرر المستندات للتعديل', 'ok'); },
 });
 
 // ═════════════ 🧭 جدول الإشراف والمناوبة ═════════════

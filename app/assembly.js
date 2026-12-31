@@ -119,7 +119,7 @@ function radioOpen(p) {
   const html = radioProgram(p, cast);
   db.documents = db.documents || [];
   const doc = { id: uid(), title: `الإذاعة المدرسية — ${p.topic} — ${fmtH(p.date)}`, html, updatedAt: todayISO() };
-  db.documents.push(doc);
+  db.documents.push(dtNewDoc(doc));
   cast.forEach((s) => { if (s?.id) AS().part[s.id] = (AS().part[s.id] || 0) + 1; });
   p.docId = doc.id; DOCS.id = doc.id; commit(false); go('letters');
   toast(cast.some((s) => s?.name) ? 'جُهّزت الإذاعة كاملة بأدوار طالبات الفصل — عدّليها أو صدّريها Word أو اطبعيها' : 'جُهّزت الإذاعة كاملة — أضيفي أسماء الطالبات أو اختاري فصلاً له طالبات مسجّلات', 'ok');

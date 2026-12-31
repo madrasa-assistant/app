@@ -408,7 +408,7 @@ function docsMain() {
 function docRestore() { const page = $('#docPage'); if (!page) return; page.focus(); if (DOCS.range) { const s = getSelection(); s.removeAllRanges(); s.addRange(DOCS.range); } }
 function docExec(cmd, val) { docRestore(); document.execCommand(cmd, false, val); $('#docPage')?.dispatchEvent(new Event('input')); }
 Object.assign(ACTIONS, {
-  docNew: (el) => { const [title, html] = docTemplate(el.dataset.id); db.documents = db.documents || []; const d = { id: uid(), title, html, updatedAt: todayISO() }; db.documents.push(d); DOCS.id = d.id; DOCS.range = null; commit(); },
+  docNew: (el) => { const [title, html] = docTemplate(el.dataset.id); db.documents = db.documents || []; const d = { id: uid(), title, html, updatedAt: todayISO() }; db.documents.push(dtNewDoc(d)); DOCS.id = d.id; DOCS.range = null; commit(); },
   docOpen: (el) => { DOCS.id = el.dataset.id; DOCS.range = null; render(); },
   docDel: (el) => confirmBox('حذف هذا المستند؟', () => { db.documents = db.documents.filter((x) => x.id !== el.dataset.id); if (DOCS.id === el.dataset.id) DOCS.id = null; commit(); }),
   docCmd: (el) => docExec(el.dataset.id),

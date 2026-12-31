@@ -130,6 +130,18 @@ ipcMain.handle('open:path', (_e, p) => shell.openPath(String(p)));
 // فتح رسالة نصية جاهزة في تطبيق الرسائل (Phone Link) — رقم ونص فقط
 ipcMain.handle('open:sms', (_e, u) => { if (!/^sms:\+?\d{8,15}\?body=[^\s]*$/.test(String(u))) return false; shell.openExternal(String(u)); return true; });
 ipcMain.handle('app:version', () => app.getVersion());
+// 🎨 المستندات: PDF بالقالب ومرقّم الصفحات «صفحة X من Y» (محرك البرنامج لا يدعم الترقيم في الطباعة المباشرة)
+ipcMain.handle('doc:pdf', async (_e, html, footer) => {
+  const tmp = path.join(app.getPath('temp'), `madrasa-doc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.html`);
+  fs.writeFileSync(tmp, String(html));
+  const w = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  try {
+    await w.loadFile(tmp);
+    try { await w.webContents.executeJavaScript('document.fonts.ready.then(() => true)'); } catch {}
+    const pdf = await w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: String(footer || '<span></span>') });
+    return pdf;
+  } finally { w.destroy(); fs.rm(tmp, { force: true }, () => {}); }
+});
 
 // ───────── المزامنة التلقائية عبر OneDrive / Google Drive ─────────
 // يكتشف البرنامج مجلد السحابة المسجّل على هذا الجهاز ويزامن داخل مجلد فرعي باسم البرنامج.

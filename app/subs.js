@@ -112,7 +112,7 @@ Object.assign(ACTIONS, {
   bulPrint: () => { const d = modalCtx.bulletin; const h = $('#bulPage').innerHTML; closeModal(); $('#print').innerHTML = `<div class="doc-print">${h}</div>`; setTimeout(() => window.print(), 50); void d; },
   bulCopy: async () => { try { await navigator.clipboard.writeText(bulletinText(modalCtx.bulletin)); toast('نُسخت النشرة', 'ok'); } catch { toast('تعذّر النسخ', 'err'); } },
   bulMail: () => { const d = modalCtx.bulletin, to = db.teachers.map((t) => t.email).filter(Boolean); if (!to.length) return toast('لا توجد معلمات لهن بريد'); api.openUrl(`https://mail.google.com/mail/?view=cm&fs=1&bcc=${encodeURIComponent(to.join(','))}&su=${encodeURIComponent(bulletin(d).title)}&body=${encodeURIComponent(bulletinText(d))}`); toast('فُتحت النشرة في Gmail', 'ok'); },
-  bulEdit: () => { const b = bulletin(modalCtx.bulletin); closeModal(); db.documents = db.documents || []; const doc = { id: uid(), title: b.title, html: b.html, updatedAt: todayISO() }; db.documents.push(doc); DOCS.id = doc.id; go('letters'); commit(false); },
+  bulEdit: () => { const b = bulletin(modalCtx.bulletin); closeModal(); db.documents = db.documents || []; const doc = { id: uid(), title: b.title, html: b.html, updatedAt: todayISO() }; db.documents.push(dtNewDoc(doc)); DOCS.id = doc.id; go('letters'); commit(false); },
 });
 addHook('dashCards', (t) => {
   if (wd(t) > 4 || (typeof acadOff === 'function' && acadOff(t))) return '';

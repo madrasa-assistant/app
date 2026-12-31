@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('madrasaNative', {
   onVoice: (cb) => ipcRenderer.on('voice:text', (_e, msg) => cb(msg)),
   onDownloadDone: (cb) => ipcRenderer.on('download:done', (_e, info) => cb(info)),
   openPath: (p) => ipcRenderer.invoke('open:path', p),
+  docPdf: (html, footer) => ipcRenderer.invoke('doc:pdf', html, footer),
   openSms: (u) => ipcRenderer.invoke('open:sms', u),
   showInFolder: (p) => ipcRenderer.invoke('show:folder', p),
   appVersion: () => ipcRenderer.invoke('app:version'),
