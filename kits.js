@@ -67,7 +67,7 @@ function kitCreate(o) {
   // 3) برنامج الإذاعة
   db.documents = db.documents || [];
   const doc = { id: uid(), title: `الإذاعة المدرسية — ${o.name}`, html: kitRadio(o, k), updatedAt: t };
-  db.documents.push(doc);
+  db.documents.push(dtNewDoc(doc));
   // 4) مهام التنفيذ
   const due = (n) => { const x = addDays(d, -n); return x < t ? t : x; };
   [[7, 'تجهيز الأركان والمواد وتوزيع الأدوار'], [2, 'طباعة البروشور وإرسال الرسالة للمعلمات وأولياء الأمور'], [0, 'تنفيذ المبادرة والإذاعة الصباحية وتوثيقها بالصور']]

@@ -112,9 +112,9 @@ function newLetter(k, preTeacher) {
     const d = { id: uid(), title: tid ? `${title} — ${tName(tid)}` : title, html: h, updatedAt: todayISO(), kind: k, teacherId: tid || '' };
     if (out) {
       const c = newOutgoing({ subject: d.title, party: tid ? tName(tid) : '', docId: d.id });
-      d.html = d.html.replace('الرقم: ..........', `الرقم: ${esc(c.number)}`); d.outNumber = c.number;
+      d.html = dtSetNumber(d.html, c.number); d.outNumber = c.number;
     }
-    db.documents.push(d); DOCS.id = d.id; DOCS.range = null; commit();
+    db.documents.push(dtNewDoc(d)); DOCS.id = d.id; DOCS.range = null; commit();
     toast(out ? `أُنشئ «${d.title}» وسُجّل في الصادر برقم ${d.outNumber}` : `أُنشئ «${d.title}»`, 'ok');
   };
   if (!needT && !canOut) return create('', false);

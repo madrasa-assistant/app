@@ -559,7 +559,7 @@ Object.assign(ACTIONS, {
   },
   stWord: async () => { const s = curSheet(), ch = curChart(s); try { const box = document.createElement('div'); box.innerHTML = await stChartDocHtml(s, ch); openBlob(await htmlToDocx(box), stSafeName(ch.title || s.title) + '.docx', true); toast('حُفظ ملف Word في «التنزيلات»', 'ok'); } catch (e) { toast('تعذّر التصدير: ' + e.message, 'err'); } },
   stPrint: () => { const s = curSheet(), ch = curChart(s); $('#print').innerHTML = `<div class="doc-print st-print">${chartSVG(s, ch)}${ch.type === 'kpi' ? '' : '<p><br></p>' + stTableHtml(s, ch)}</div>`; setTimeout(() => window.print(), 50); },
-  stToDoc: async () => { const s = curSheet(), ch = curChart(s); db.documents = db.documents || []; const d = { id: uid(), title: ch.title || s.title, html: await stChartDocHtml(s, ch), updatedAt: todayISO() }; db.documents.push(d); DOCS.id = d.id; ui.tool = 'docs'; ui.view = 'tools'; commit(); toast('فُتح الرسم في محرر المستندات؛ أضيفي عليه ما تشائين', 'ok'); },
+  stToDoc: async () => { const s = curSheet(), ch = curChart(s); db.documents = db.documents || []; const d = { id: uid(), title: ch.title || s.title, html: await stChartDocHtml(s, ch), updatedAt: todayISO() }; db.documents.push(dtNewDoc(d)); DOCS.id = d.id; ui.tool = 'docs'; ui.view = 'tools'; commit(); toast('فُتح الرسم في محرر المستندات؛ أضيفي عليه ما تشائين', 'ok'); },
 });
 Object.assign(CHANGES, {
   stTitle: (el) => { const s = curSheet(); const old = s.title; s.title = el.value.trim() || old; s.charts.forEach((c) => { if (c.title === old) c.title = s.title; }); stTouch(s, true); },
